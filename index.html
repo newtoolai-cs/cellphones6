@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>iPhone Picker</title>
+<style>
+  :root{
+    --bg:#f2f2f4;
+    --card:#ffffff;
+    --ink:#111111;
+    --muted:#6b6b70;
+    --green:#34c759;
+    --green-deep:#28a745;
+    --shadow:0 6px 22px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --stroke:#ececee;
+    --radius:22px;
+    --pill:999px;
+    --accent:#00d0ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;background:#d8d8dc;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:var(--ink)}
+  body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+
+  /* Phone frame */
+  .phone{
+    position:relative;
+    width:min(390px, 100%);
+    aspect-ratio: 834/1482;
+    background:var(--bg);
+    border-radius:44px;
+    overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.25), 0 0 0 10px #111, 0 0 0 12px #2a2a2e;
+  }
+
+  /* Status bar */
+  .statusbar{
+    position:relative;
+    height:44px;
+    padding:0 26px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    font-weight:600;
+    font-size:15px;
+    color:#000;
+    z-index:5;
+  }
+  .statusbar .time{letter-spacing:.2px}
+  .statusbar .right{display:flex;align-items:center;gap:6px}
+  .statusbar .right svg{display:block}
+  .dyn{
+    position:absolute;left:50%;top:8px;transform:translateX(-50%);
+    width:110px;height:30px;background:#000;border-radius:20px;z-index:4;
+  }
+
+  /* Scroll area */
+  .screen{
+    position:absolute;left:0;right:0;top:44px;bottom:0;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* Views */
+  .view{
+    position:absolute;inset:0;
+    display:flex;flex-direction:column;
+    background:var(--bg);
+    transition:opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1);
+    will-change:opacity, transform;
+  }
+  .view.hide{opacity:0;pointer-events:none;transform:translateY(6px);visibility:hidden}
+  .content{
+    flex:1;overflow-y:auto;overflow-x:hidden;
+    padding:0 18px 24px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .content::-webkit-scrollbar{display:none}
+
+  /* Search */
+  .search{
+    margin:8px 0 14px;
+    height:44px;
+    background:#ededf0;
+    border-radius:14px;
+    display:flex;align-items:center;
+    padding:0 14px;
+    gap:10px;
+    color:#8a8a8f;
+    font-size:16px;
+    border:1px solid #e4e4e7;
+  }
+  .search input{
+    flex:1;border:0;background:transparent;outline:none;font:inherit;color:#3a3a3c;
+  }
+  .search .mic{width:20px;height:20px;flex-shrink:0;color:#3a3a3c}
+  .search .glass{width:18px;height:18px;flex-shrink:0;opacity:.6}
+
+  /* Card list */
+  .card{
+    position:relative;
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:14px 14px 14px 14px;
+    margin-bottom:14px;
+    display:grid;
+    grid-template-columns: 92px 1fr;
+    gap:12px;
+    align-items:center;
+    box-shadow:var(--shadow);
+    border:1px solid #efeff1;
+    cursor:pointer;
+    transform:translateZ(0);
+    transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .card:active{transform:scale(.985)}
+  .card .thumb{
+    width:92px;height:96px;border-radius:14px;
+    background:transparent;
+    display:flex;align-items:center;justify-content:center;
+    overflow:visible;
+  }
+  .card .thumb img{
+    max-width:100%;max-height:100%;
+    object-fit:contain;
+    filter:drop-shadow(0 6px 10px rgba(0,0,0,.14));
+  }
+  .card .info{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .card .name{
+    font-weight:800;
+    font-size:17px;
+    letter-spacing:.3px;
+    text-align:right;
+    color:#111;
+    text-transform:uppercase;
+  }
+  .swatches{
+    display:flex;gap:8px;align-items:center;justify-content:flex-start;
+    padding-left:2px;
+  }
+  .swatch{
+    width:18px;height:18px;border-radius:50%;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 1px rgba(0,0,0,.06);
+  }
+  .check-btn{
+    margin-top:2px;
+    height:34px;
+    background:var(--green);
+    border-radius:var(--pill);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 3px 0 rgba(0,0,0,.05);
+  }
+  .check-btn svg{width:20px;height:20px;color:#fff}
+
+  /* Heart reaction */
+  .reaction{
+    position:absolute;
+    pointer-events:none;
+    width:90px;height:90px;
+    top:-18px;left:50%;
+    transform:translateX(-50%) scale(.4);
+    opacity:0;
+    z-index:3;
+  }
+  .reaction.show{animation:pop 1.3s ease forwards}
+  @keyframes pop{
+    0%{opacity:0;transform:translateX(-50%) scale(.4)}
+    20%{opacity:1;transform:translateX(-50%) scale(1.1)}
+    50%{opacity:1;transform:translateX(-50%) scale(1)}
+    100%{opacity:0;transform:translateX(-50%) scale(1) translateY(-18px)}
+  }
+  .reaction .face{font-size:62px;filter:drop-shadow(0 4px 10px rgba(0,0,0,.12))}
+  .reaction .h{
+    position:absolute;font-size:22px;opacity:0;
+  }
+  .reaction.show .h{animation:heart 1.3s ease forwards}
+  .reaction .h:nth-child(2){left:-4px;top:4px;animation-delay:.05s}
+  .reaction .h:nth-child(3){right:-2px;top:10px;animation-delay:.15s}
+  .reaction .h:nth-child(4){left:8px;top:-10px;animation-delay:.25s}
+  @keyframes heart{
+    0%{opacity:0;transform:translateY(0) scale(.4)}
+    30%{opacity:1;transform:translateY(-10px) scale(1)}
+    100%{opacity:0;transform:translateY(-30px) scale(.8)}
+  }
+
+  /* Detail view */
+  .detail .content{padding-top:6px}
+  .detail h1{
+    text-align:center;
+    margin:8px 0 14px;
+    font-size:26px;
+    font-weight:900;
+    letter-spacing:.5px;
+    text-transform:uppercase;
+  }
+  .colors{
+    display:flex;gap:18px;justify-content:center;align-items:center;margin-bottom:16px;
+  }
+  .colors .c{
+    width:34px;height:34px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);
+    cursor:pointer;
+    transition:transform .15s ease;
+  }
+  .colors .c.active{box-shadow:0 0 0 2px var(--accent), inset 0 0 0 1px rgba(0,0,0,.08)}
+  .colors .c:active{transform:scale(.94)}
+  .sizes{
+    display:flex;gap:14px;justify-content:center;margin-bottom:18px;
+  }
+  .sizes .s{
+    min-width:74px;height:36px;border-radius:12px;
+    background:#fff;border:1.5px solid #e6e6e9;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:14px;color:#111;
+    cursor:pointer;transition:all .15s ease;
+  }
+  .sizes .s.active{border-color:#111;background:#fff}
+  .sizes .s:active{transform:scale(.96)}
+  .hero{
+    flex:1;
+    display:flex;align-items:center;justify-content:center;
+    padding:10px 4px 6px;
+    min-height:220px;
+  }
+  .hero img{
+    width:86%;max-width:280px;height:auto;
+    object-fit:contain;
+    filter:drop-shadow(0 18px 28px rgba(0,0,0,.18));
+  }
+  .buy{
+    margin:12px 14px 18px;
+    height:58px;
+    background:var(--green);
+    border-radius:30px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 8px 18px rgba(52,199,89,.35), 0 3px 0 rgba(0,0,0,.06);
+    cursor:pointer;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .buy:active{transform:scale(.98)}
+  .buy svg{width:30px;height:30px;color:#fff}
+
+  /* Back button on detail */
+  .back{
+    position:absolute;top:12px;left:14px;z-index:6;
+    width:36px;height:36px;border-radius:50%;
+    background:#ffffffcc;backdrop-filter:blur(8px);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.08);
+    cursor:pointer;
+  }
+  .back svg{width:18px;height:18px;color:#111}
+
+  /* Overlay dim + confirm */
+  .overlay{
+    position:absolute;inset:0;background:rgba(0,0,0,.42);
+    opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:10;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .overlay.show{opacity:1;pointer-events:auto}
+  .toast{
+    background:#fff;border-radius:22px;padding:22px 26px;
+    display:flex;flex-direction:column;align-items:center;gap:10px;
+    box-shadow:0 20px 50px rgba(0,0,0,.25);
+    transform:translateY(12px) scale(.95);
+    transition:transform .3s cubic-bezier(.2,.9,.2,1);
+  }
+  .overlay.show .toast{transform:translateY(0) scale(1)}
+  .toast .circle{
+    width:64px;height:64px;border-radius:50%;background:var(--green);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 6px 16px rgba(52,199,89,.4);
+  }
+  .toast .circle svg{width:34px;height:34px;color:#fff}
+  .toast .t{font-weight:800;font-size:17px}
+  .toast .sub{color:var(--muted);font-size:13px}
+
+  /* Finger cursor indicator */
+  .tap-ping{
+    position:absolute;width:44px;height:44px;border-radius:50%;
+    background:rgba(0,0,0,.18);
+    transform:translate(-50%,-50%) scale(.2);opacity:0;
+    pointer-events:none;z-index:20;
+  }
+  .tap-ping.run{animation:ping .6s ease forwards}
+  @keyframes ping{
+    0%{opacity:.6;transform:translate(-50%,-50%) scale(.2)}
+    100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}
+  }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <!-- Status bar (cleaned) -->
+  <div class="statusbar"></div>
+
+  <!-- Views -->
+  <div class="screen">
+
+    <!-- LIST VIEW -->
+    <div class="view list" id="listView">
+      <div class="content" id="listContent">
+
+        <div class="search">
+          <svg class="glass" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#8a8a8f" stroke-width="2"/><path d="M20 20l-3-3" stroke="#8a8a8f" stroke-width="2" stroke-linecap="round"/></svg>
+          <input placeholder="Search" />
+          <svg class="mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z"/></svg>
+        </div>
+
+        <!-- Card template gets rendered by JS -->
+        <div id="cardList"></div>
+
+      </div>
+    </div>
+
+    <!-- DETAIL VIEW -->
+    <div class="view detail hide" id="detailView">
+      <div class="back" id="backBtn">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="content">
+        <div class="search">
+          <svg class="glass" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="#8a8a8f" stroke-width="2"/><path d="M20 20l-3-3" stroke="#8a8a8f" stroke-width="2" stroke-linecap="round"/></svg>
+          <input placeholder="Search" />
+          <svg class="mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 003-3V6a3 3 0 10-6 0v5a3 3 0 003 3zm5-3a5 5 0 01-10 0H5a7 7 0 006 6.92V21h2v-3.08A7 7 0 0019 11h-2z"/></svg>
+        </div>
+
+        <h1 id="detailName">IPHONE 17 PRO</h1>
+
+        <div class="colors" id="detailColors"></div>
+        <div class="sizes" id="detailSizes"></div>
+
+        <div class="hero" id="detailHero"></div>
+      </div>
+
+      <div class="buy" id="buyBtn">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5 9-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Confirm overlay -->
+  <div class="overlay" id="overlay">
+    <div class="toast">
+      <div class="circle">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5 9-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="t">Added to your bag</div>
+      <div class="sub" id="toastSub">iPhone 17 Pro</div>
+    </div>
+  </div>
+
+  <div class="tap-ping" id="ping"></div>
+</div>
+
+<script>
+/* ---------- Data ---------- */
+const PHONES = [
+  {
+    id:'iphone-17',
+    name:'iPhone 17',
+    img:'apple_images_nobg/iphone-17.png',
+    colors:['#c9b7e8','#35d17a','#ff55c7','#111111'],
+    sizes:['256 GB','512 GB']
+  },
+  {
+    id:'iphone-16e',
+    name:'iPhone 16E',
+    img:'apple_images_nobg/iphone-16e.png',
+    colors:['#f3f3f3','#111111'],
+    sizes:['128 GB','256 GB']
+  },
+  {
+    id:'iphone-16-pro',
+    name:'iPhone 16 Pro',
+    img:'apple_images_nobg/iphone-16-pro.png',
+    colors:['#c9c9cf','#efe4d1','#f3f3f3','#111111'],
+    sizes:['256 GB','512 GB','1 TB']
+  },
+  {
+    id:'iphone-15',
+    name:'iPhone 15',
+    img:'apple_images_nobg/iphone-15.png',
+    colors:['#f4c7d1','#6c85ff','#35d17a','#111111'],
+    sizes:['128 GB','256 GB']
+  },
+  {
+    id:'iphone-17-pro',
+    name:'iPhone 17 Pro',
+    img:'apple_images_nobg/iphone-17-pro.png',
+    imgByColor:{
+      0:'apple_images_nobg/iphone-17-pro-silver.png',
+      1:'apple_images_nobg/iphone-17-pro.png',
+      2:'apple_images_nobg/iphone-17-pro-orange.png'
+    },
+    colors:['#e6e6e8','#2a2a2c','#e9872f'],
+    sizes:['256 GB','512 GB','1 TB']
+  }
+];
+
+/* ---------- Phone image helper ---------- */
+function phoneIMG(src, alt){
+  return `<img src="${src}" alt="${alt||''}" draggable="false" />`;
+}
+
+/* ---------- Render list ---------- */
+const listEl = document.getElementById('cardList');
+function renderList(){
+  listEl.innerHTML = PHONES.map(p=>`
+    <div class="card" data-id="${p.id}">
+      <div class="thumb">${phoneIMG(p.img, p.name)}</div>
+      <div class="info">
+        <div class="name">${p.name.toUpperCase()}</div>
+        <div class="swatches">
+          ${p.colors.map(c=>`<span class="swatch" style="background:${c}"></span>`).join('')}
+        </div>
+        <div class="check-btn">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5 9-11" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+      <div class="reaction">
+        <div class="face">😍</div>
+        <div class="h">❤️</div>
+        <div class="h">❤️</div>
+        <div class="h">❤️</div>
+      </div>
+    </div>
+  `).join('');
+  // bind
+  listEl.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('click',(e)=>{
+      const id = card.dataset.id;
+      const p = PHONES.find(x=>x.id===id);
+      // heart reaction first
+      const r = card.querySelector('.reaction');
+      r.classList.remove('show');void r.offsetWidth;r.classList.add('show');
+      setTimeout(()=>openDetail(p), 380);
+    });
+  });
+}
+
+/* ---------- Detail ---------- */
+const listView = document.getElementById('listView');
+const detailView = document.getElementById('detailView');
+const detailName = document.getElementById('detailName');
+const detailColors = document.getElementById('detailColors');
+const detailSizes = document.getElementById('detailSizes');
+const detailHero = document.getElementById('detailHero');
+const toastSub = document.getElementById('toastSub');
+let currentPhone = null;
+let selectedColor = 0;
+let selectedSize = 0;
+
+function openDetail(p){
+  currentPhone = p;
+  selectedColor = 0;
+  selectedSize = Math.min(1, p.sizes.length-1);
+  detailName.textContent = p.name.toUpperCase();
+  detailColors.innerHTML = p.colors.map((c,i)=>`
+    <div class="c ${i===selectedColor?'active':''}" data-i="${i}" style="background:${c}"></div>
+  `).join('');
+  detailSizes.innerHTML = p.sizes.map((s,i)=>`
+    <div class="s ${i===selectedSize?'active':''}" data-i="${i}">${s}</div>
+  `).join('');
+  updateHero();
+  toastSub.textContent = p.name;
+  detailColors.querySelectorAll('.c').forEach(el=>{
+    el.addEventListener('click',()=>{
+      selectedColor = +el.dataset.i;
+      detailColors.querySelectorAll('.c').forEach(x=>x.classList.remove('active'));
+      el.classList.add('active');
+      updateHero();
+    });
+  });
+  detailSizes.querySelectorAll('.s').forEach(el=>{
+    el.addEventListener('click',()=>{
+      selectedSize = +el.dataset.i;
+      detailSizes.querySelectorAll('.s').forEach(x=>x.classList.remove('active'));
+      el.classList.add('active');
+    });
+  });
+  listView.classList.add('hide');
+  detailView.classList.remove('hide');
+}
+function updateHero(){
+  let src = currentPhone.img;
+  if (currentPhone.imgByColor && currentPhone.imgByColor[selectedColor]) {
+    src = currentPhone.imgByColor[selectedColor];
+  }
+  detailHero.innerHTML = phoneIMG(src, currentPhone.name);
+}
+function closeDetail(){
+  detailView.classList.add('hide');
+  listView.classList.remove('hide');
+}
+document.getElementById('backBtn').addEventListener('click',closeDetail);
+
+/* Buy button */
+const overlay = document.getElementById('overlay');
+document.getElementById('buyBtn').addEventListener('click',()=>{
+  overlay.classList.add('show');
+  setTimeout(()=>{
+    overlay.classList.remove('show');
+    closeDetail();
+  }, 1500);
+});
+
+/* Init */
+renderList();
+</script>
+</body>
+</html>
